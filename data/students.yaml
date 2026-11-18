@@ -93,6 +93,11 @@ phd:
     main-supervisor: Birte Forstmann
 
 forskerlinje:
+  - name: Vetle Bersås
+    year:
+      - 2026
+    title: Reinforcement learning and mind wandering
+    co-supervisor: Gábor Csifcsák
   - name: Almina Selimovic
     year: 
       - 2025
@@ -253,6 +258,12 @@ profesjon:
     main-supervisor: Jørgen Sundby
 
 bsc:
+  - name: Oliver Holten Benningstad
+    year:
+      - 2026
+      - 2027
+    title: How interacting with AI influences decision making
+    co-supervisor: Sam Verschooren
   - name: 
       - Vetle Bersås
       - Zuzanna Kilian
@@ -312,6 +323,18 @@ bsc:
     main-supervisor: Gábor Csifcsák
 
 exchange:
+  - name: Ari Spiazzi Di Corte Regia
+    year: 2027
+    location: University of Padova, Italy
+    title: Neuroscience methods using TMS-EEG
+  - name: Basile Mirio
+    year: 2027
+    location: ENS Rennes, France
+    title: Ultratrail running and the measurement of attention
+  - name: Otto Kuosmanen
+    year: 2026
+    title: "Cognitive impact of AI use: Development of an AI-assisted decision task"
+    co-supervisor: Sam Verschooren
   - name: Rinka Kojima
     year: 2026
     title: "Immediate TMS-evoked potentials"
