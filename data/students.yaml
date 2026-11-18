@@ -27,6 +27,12 @@ postdocs:
     note: HelseNord, PFP1237\_15
 
 phd:
+  - name: Kjell Solem Slupphaug
+    year:
+      - 2026
+    title: "Methodological Challenges in Latent Variable Analysis: Treatment of Non-linear Effects, Ordinal Variables and Multilevel Structures"
+    main-supervisor: Mehmet Mehmetoglu
+    note: NTNU
   - name: Espen Wiseman Engeland
     year: 
       - 2025
