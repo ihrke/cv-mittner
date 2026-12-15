@@ -74,6 +74,23 @@ def parse_bibtex_file(filepath):
         return []
 
 
+# Author lists longer than this are abbreviated to first, highlighted and last author
+MAX_AUTHORS = 20
+
+
+def abbreviate_authors(authors, keep):
+    """Keep first, last and the authors at the `keep` indices; replace gaps with '...'."""
+    shown = sorted({0, len(authors) - 1, *keep})
+    result = []
+    previous = -1
+    for i in shown:
+        if i > previous + 1:
+            result.append('...')
+        result.append(authors[i])
+        previous = i
+    return ', '.join(result)
+
+
 def format_authors_apa(authors_string, highlight_name=None, author_firstname=None, author_lastname=None):
     """Format authors in APA style with optional name highlighting."""
     if not authors_string:
@@ -83,6 +100,7 @@ def format_authors_apa(authors_string, highlight_name=None, author_firstname=Non
     authors = [author.strip() for author in authors_string.split(' and ')]
     
     formatted_authors = []
+    highlighted = []  # indices of highlighted authors
     for author in authors:
         # Handle "Last, First" format
         if ',' in author:
@@ -116,10 +134,14 @@ def format_authors_apa(authors_string, highlight_name=None, author_firstname=Non
                  any(target_firstname_lower.startswith(initial) for initial in author_lower.split() if len(initial) == 1))):
                 # Highlight the author name with italics
                 formatted_author = f"_{formatted_author}_"
+                highlighted.append(len(formatted_authors))
         
         formatted_authors.append(formatted_author)
     
-    # Join authors according to APA style - always show all authors
+    if len(formatted_authors) > MAX_AUTHORS:
+        return abbreviate_authors(formatted_authors, highlighted)
+    
+    # Join authors according to APA style - show all authors
     if len(formatted_authors) == 1:
         return formatted_authors[0]
     elif len(formatted_authors) == 2:
@@ -236,6 +258,8 @@ def format_publication(entry, highlight_name=None, author_firstname=None, author
             formatted = f"{authors} ({year}). {title}. _bioRxiv_."
         elif 'arxiv' in eprint_type or 'arxiv' in url:
             formatted = f"{authors} ({year}). {title}. _arXiv_."
+        elif 'zenodo' in eprint_type.lower() or 'zenodo' in url:
+            formatted = f"{authors} ({year}). {title}. _Zenodo_."
         else:
             formatted = f"{authors} ({year}). {title}. _Preprint_."
         
