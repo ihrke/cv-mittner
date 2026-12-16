@@ -21,6 +21,7 @@ All other information is maintained in the YAML files under `data/`. These conta
 ## Compile and add CV versions
 
 - compile the CV: `python rendercv --compile`
+- check that the PDF is complete (also runs on Github before the PDF is committed): `python check_cv.py cv_matthias.pdf`
 
 To create a new CV, create a new template by copying `base.j2.typ` to a new name and adapt it (move around sections etc).
 

@@ -9,6 +9,8 @@ on:
       - 'data/**'
       - 'templates/**'
       - 'rendercv.py'
+      - 'requirements.txt'
+      - 'check_cv.py'
       - 'cv_matthias.typ'
       - '.github/workflows/build-cv.yml'
   pull_request:
@@ -65,6 +67,11 @@ jobs:
 
       - name: Compile PDF with Typst
         run: typst compile cv_matthias.typ cv_matthias.pdf
+
+      - name: Check that the PDF is complete
+        run: |
+          sudo apt-get install -y poppler-utils
+          python check_cv.py cv_matthias.pdf
 
       - name: Upload PDF artifact
         uses: actions/upload-artifact@v4

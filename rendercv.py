@@ -25,8 +25,7 @@ def load_yaml_file(filepath):
         print(f"Warning: {filepath} not found")
         return {}
     except yaml.YAMLError as e:
-        print(f"Error parsing {filepath}: {e}")
-        return {}
+        raise RuntimeError(f"Error parsing {filepath}: {e}") from e
 
 
 def load_json_file(filepath):
@@ -38,8 +37,7 @@ def load_json_file(filepath):
         print(f"Warning: {filepath} not found")
         return {}
     except json.JSONDecodeError as e:
-        print(f"Error parsing {filepath}: {e}")
-        return {}
+        raise RuntimeError(f"Error parsing {filepath}: {e}") from e
 
 
 def parse_bibtex_file(filepath):
@@ -70,8 +68,7 @@ def parse_bibtex_file(filepath):
         print(f"Warning: {filepath} not found")
         return []
     except Exception as e:
-        print(f"Error parsing BibTeX file {filepath}: {e}")
-        return []
+        raise RuntimeError(f"Error parsing BibTeX file {filepath}: {e}") from e
 
 
 # Author lists longer than this are abbreviated to first, highlighted and last author
