@@ -2,8 +2,8 @@
 """
 PsyArXiv Preprint Fetcher
 
-This script queries the OSF API to find all your preprints using your OSF user ID
-and formats them into a BibTeX file.
+This script queries the PsyArXiv API (psyarxiv.org, which replaced the OSF-hosted
+PsyArXiv) for all your preprints and formats them into a BibTeX file.
 """
 
 import requests
@@ -62,104 +62,75 @@ def create_bibtex_key(title, authors, year):
     return key
 
 
-def get_preprint_details(preprint_id):
-    """Get detailed information about a specific preprint."""
-    print(f"Fetching details for preprint {preprint_id}...")
-    
-    # Get preprint details
-    details_url = f"https://api.osf.io/v2/preprints/{preprint_id}/"
-    response = requests.get(details_url)
-    
-    if response.status_code != 200:
-        print(f"Error fetching preprint details: {response.status_code}")
-        return None
-    
-    preprint_data = response.json()
-    attributes = preprint_data['data']['attributes']
-    
-    # Check if preprint is withdrawn
-    if attributes.get('date_withdrawn') is not None:
-        print(f"  Skipping withdrawn preprint: {attributes.get('title', preprint_id)[:60]}...")
-        return None
-    
-    # Get contributors/authors
-    contributors_url = preprint_data['data']['relationships']['contributors']['links']['related']['href']
-    authors = []
-    
-    while contributors_url:
-        contrib_response = requests.get(contributors_url)
-        if contrib_response.status_code != 200:
-            break
-            
-        contrib_data = contrib_response.json()
-        
-        for contributor in contrib_data['data']:
-            if contributor['attributes'].get('bibliographic', False):
-                user_attrs = contributor['embeds']['users']['data']['attributes']
-                author_info = {
-                    'family_name': user_attrs.get('family_name', ''),
-                    'given_name': user_attrs.get('given_name', ''),
-                    'middle_names': user_attrs.get('middle_names', '')
-                }
-                authors.append(author_info)
-        
-        # Check for next page
-        contributors_url = contrib_data['links'].get('next')
-    
-    # Determine status
-    tags = attributes.get('tags', [])
-    status = "unknown"
+API_URL = "https://www.psyarxiv.org/api/v1/preprints"
+
+
+def preprint_status(tags):
+    """Determine publication status from the preprint's tags."""
+    tags = [t.lower() for t in tags or []]
     if "published" in tags:
-        status = "published"
+        return "published"
     elif "accepted" in tags:
-        status = "accepted"
+        return "accepted"
     elif "submitted" in tags:
-        status = "submitted"
-    
-    return {
-        'id': preprint_id,
-        'title': attributes.get('title', ''),
-        'abstract': attributes.get('abstract', ''),
-        'date_published': attributes.get('date_published'),
-        'date_created': attributes.get('date_created'),
-        'doi': attributes.get('doi'),
-        'authors': authors,
-        'status': status,
-        'unpublished': status != "published",
-        'html_url': preprint_data['data']['links']['html']
-    }
+        return "submitted"
+    return "unknown"
 
 
-def get_my_osf_preprints(user_id="dwha7"):
-    """Fetch all preprints for a specific OSF user."""
-    print(f"Fetching preprints for OSF user {user_id}...")
-    
-    # Get user's preprints
-    url = f"https://api.osf.io/v2/users/{user_id}/preprints/"
-    response = requests.get(url)
-    
-    if response.status_code != 200:
-        print(f"Error fetching user preprints: {response.status_code}")
-        print(f"Response: {response.text}")
-        return []
-    
-    data = response.json()
-    preprint_ids = [preprint['id'] for preprint in data['data']]
-    
-    print(f"Found {len(preprint_ids)} preprints")
-    
-    # Get detailed information for each preprint
+def get_my_psyarxiv_preprints(author_name="Matthias Mittner", author_id="osf:dwha7"):
+    """Fetch all preprints for an author from the PsyArXiv API.
+
+    PsyArXiv moved off OSF (new preprints are not in the OSF API), so we search
+    psyarxiv.org by author name and keep only entries with our author id.
+    """
+    print(f"Fetching PsyArXiv preprints for {author_name} ({author_id})...")
+
+    results = []
+    url = API_URL
+    params = {"q": f'author:"{author_name}"', "per_page": 100}
+    while url:
+        response = requests.get(url, params=params, timeout=30)
+        if response.status_code != 200:
+            print(f"Error fetching preprints: {response.status_code}")
+            print(f"Response: {response.text}")
+            return []
+        data = response.json()
+        results.extend(data["results"])
+        next_link = data.get("links", {}).get("next")
+        url = f"https://www.psyarxiv.org{next_link}" if next_link else None
+        params = None  # the next link already carries the query
+
+    results = [p for p in results
+               if any(a.get("id") == author_id for a in p.get("authors", []))]
+    print(f"Found {len(results)} preprints")
+
     preprints = []
     published_count = 0
-    for preprint_id in preprint_ids:
-        details = get_preprint_details(preprint_id)
-        if details:
-            if details['unpublished']:  # Only include unpublished preprints
-                preprints.append(details)
-            else:
-                published_count += 1
-                print(f"  Skipping {details['title'][:60]}... (status: {details['status']})")
-    
+    for p in results:
+        if p.get("state") == "withdrawn":
+            print(f"  Skipping withdrawn preprint: {p['title'][:60]}...")
+            continue
+        status = preprint_status(p.get("tags"))
+        details = {
+            'id': p['id'],
+            'title': p.get('title', ''),
+            'abstract': p.get('abstract', ''),
+            'date_published': p.get('versionPostedAt'),
+            'date_created': p.get('firstPostedAt'),
+            'doi': p.get('doi'),
+            'authors': [{'family_name': a.get('familyName', ''),
+                         'given_name': a.get('givenName', ''),
+                         'middle_names': ''} for a in p.get('authors', [])],
+            'status': status,
+            'unpublished': status != "published",
+            'html_url': f"https://www.psyarxiv.org/preprint/{p['id']}/v{p['version']}",
+        }
+        if details['unpublished']:  # Only include unpublished preprints
+            preprints.append(details)
+        else:
+            published_count += 1
+            print(f"  Skipping {details['title'][:60]}... (status: {status})")
+
     print(f"Included {len(preprints)} unpublished preprints, skipped {published_count} published ones")
     return preprints
 
@@ -263,8 +234,8 @@ def main():
     print("PsyArXiv Preprint Fetcher")
     print("=" * 40)
     
-    # Fetch preprints using OSF user ID
-    preprints = get_my_osf_preprints()
+    # Fetch preprints from the PsyArXiv API
+    preprints = get_my_psyarxiv_preprints()
     
     if not preprints:
         print("No preprints found!")
