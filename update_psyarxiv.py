@@ -111,6 +111,8 @@ def get_my_psyarxiv_preprints(author_name="Matthias Mittner", author_id="osf:dwh
             print(f"  Skipping withdrawn preprint: {p['title'][:60]}...")
             continue
         status = preprint_status(p.get("tags"))
+        if p.get("publicationDoi"):  # linked to a journal article
+            status = "published"
         details = {
             'id': p['id'],
             'title': p.get('title', ''),
