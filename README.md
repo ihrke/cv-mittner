@@ -11,7 +11,8 @@ The preprints from my lab are all on PsyArxiv, other preprints are maintained se
 
 For PsyArXiv:
 
-- Update the preprints using `update_psyarxiv.py` (goes into `data/bib/psyarxiv.bib`)
+- Update the preprints using `update_psyarxiv.py` (goes into `data/bib/psyarxiv.bib`, which is overwritten); needs `requests`, e.g. `uv run --with requests update_psyarxiv.py`
+- A preprint is left out once the DOI of the journal article has been added to it on PsyArXiv (My preprints > Manage). The tags `submitted` and `accepted` only set the label shown in the CV.
 
 ## Other info
 

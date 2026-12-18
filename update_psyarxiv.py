@@ -4,6 +4,10 @@ PsyArXiv Preprint Fetcher
 
 This script queries the PsyArXiv API (psyarxiv.org, which replaced the OSF-hosted
 PsyArXiv) for all your preprints and formats them into a BibTeX file.
+
+A preprint counts as published, and is left out, once the DOI of the journal
+article has been added to it on PsyArXiv (My preprints > Manage). Preprints that
+are not on PsyArXiv go into data/bib/preprints.bib by hand.
 """
 
 import requests
@@ -65,16 +69,28 @@ def create_bibtex_key(title, authors, year):
 API_URL = "https://www.psyarxiv.org/api/v1/preprints"
 
 
-def preprint_status(tags):
-    """Determine publication status from the preprint's tags."""
+ARTICLES_BIB = Path("data/bib/articles.bib")
+
+
+def status_label(tags):
+    """Label shown in the CV for an unpublished preprint, from its tags."""
     tags = [t.lower() for t in tags or []]
-    if "published" in tags:
-        return "published"
-    elif "accepted" in tags:
-        return "accepted"
-    elif "submitted" in tags:
-        return "submitted"
+    for label in ("accepted", "submitted"):
+        if label in tags:
+            return label
     return "unknown"
+
+
+def get_preprint(preprint_id):
+    """Fetch the preprint's own record (search results can be out of date)."""
+    response = requests.get(f"{API_URL}/{preprint_id}", timeout=30)
+    response.raise_for_status()
+    return response.json()
+
+
+def normalize(text):
+    """Reduce text to lowercase letters and digits, for comparing titles."""
+    return re.sub(r'[\W_]+', '', text.lower())
 
 
 def get_my_psyarxiv_preprints(author_name="Matthias Mittner", author_id="osf:dwha7"):
@@ -104,15 +120,23 @@ def get_my_psyarxiv_preprints(author_name="Matthias Mittner", author_id="osf:dwh
                if any(a.get("id") == author_id for a in p.get("authors", []))]
     print(f"Found {len(results)} preprints")
 
+    articles = normalize(ARTICLES_BIB.read_text(encoding='utf-8')) if ARTICLES_BIB.exists() else ""
+
     preprints = []
     published_count = 0
     for p in results:
         if p.get("state") == "withdrawn":
             print(f"  Skipping withdrawn preprint: {p['title'][:60]}...")
             continue
-        status = preprint_status(p.get("tags"))
+        if not p.get("publicationDoi"):
+            p = get_preprint(p["id"])
         if p.get("publicationDoi"):  # linked to a journal article
-            status = "published"
+            published_count += 1
+            print(f"  Skipping {p['title'][:60]}... (published: {p['publicationDoi']})")
+            continue
+        if normalize(p["title"]) in articles:
+            print(f"  WARNING: {p['id']} is in {ARTICLES_BIB} but has no journal DOI on PsyArXiv: "
+                  f"{p['title'][:60]}...")
         details = {
             'id': p['id'],
             'title': p.get('title', ''),
@@ -123,16 +147,12 @@ def get_my_psyarxiv_preprints(author_name="Matthias Mittner", author_id="osf:dwh
             'authors': [{'family_name': a.get('familyName', ''),
                          'given_name': a.get('givenName', ''),
                          'middle_names': ''} for a in p.get('authors', [])],
-            'status': status,
-            'unpublished': status != "published",
+            'status': status_label(p.get("tags")),
             'html_url': f"https://www.psyarxiv.org/preprint/{p['id']}/v{p['version']}",
         }
-        if details['unpublished']:  # Only include unpublished preprints
-            preprints.append(details)
-        else:
-            published_count += 1
-            print(f"  Skipping {details['title'][:60]}... (status: {status})")
+        preprints.append(details)
 
+    preprints.sort(key=lambda d: d['date_published'] or '', reverse=True)  # newest first
     print(f"Included {len(preprints)} unpublished preprints, skipped {published_count} published ones")
     return preprints
 
@@ -217,8 +237,7 @@ def convert_to_bibtex(preprints):
             bibtex_entry += f"\n  abstract = {{{abstract}}},"
         
         # Add publication status
-        if preprint['unpublished']:
-            bibtex_entry += f"\n  pubstate = {{prepublished}},"
+        bibtex_entry += f"\n  pubstate = {{prepublished}},"
         
         # Add status field
         status = preprint.get('status', 'unknown')
